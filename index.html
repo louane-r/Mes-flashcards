@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#6750a4">
+<title>Mes flashcards</title>
+<style>
+:root{--purple:#6750a4;--bg:#f6f4fb;--ink:#252238;--muted:#6d687b;--line:#e6e1ef}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--purple);color:white;padding:22px 18px}header h1{margin:0;font-size:1.55rem}header p{margin:5px 0 0;opacity:.9}
+main{max-width:760px;margin:0 auto;padding:18px}.panel,.card{background:white;border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 3px 14px #20104a0d}
+h2{font-size:1.15rem;margin:0 0 12px}.muted{color:var(--muted);font-size:.92rem}
+button,input{font:inherit}button{border:0;border-radius:12px;padding:12px 15px;background:var(--purple);color:white;font-weight:650;cursor:pointer;margin:4px 3px 4px 0}
+button.secondary{background:#eeeaf6;color:#352b50}button.red{background:#b3261e}button:disabled{opacity:.45}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.box{padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff}.box strong{display:block;font-size:1.25rem}
+.question{font-size:2.2rem;font-weight:750;text-align:center;padding:24px 5px 12px}.answer{font-size:1.8rem;font-weight:700;text-align:center;color:var(--purple);padding:8px}
+.ratings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ratings button{margin:0;min-height:54px}.ratings button:nth-child(1){background:#b3261e}.ratings button:nth-child(2){background:#9a6700}.ratings button:nth-child(3){background:#26734d}.ratings button:nth-child(4){background:#3659a5}
+input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;margin:5px 0 10px;background:white}
+.hidden{display:none!important}.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.row button{flex:1}
+ul{padding-left:20px}.small{font-size:.85rem}
+@media(min-width:600px){.ratings{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><h1>Mes flashcards</h1><p>Apprends à ton rythme, carte après carte.</p></header>
+<main>
+<section id="home">
+ <div class="panel">
+  <h2>Mes quiz</h2>
+  <div class="box"><strong>Tables de multiplication</strong><span class="muted">225 cartes · tables de 1 à 15</span><p><button onclick="startQuiz()">Réviser ce quiz</button></p></div>
+  <div id="customList"></div>
+ </div>
+ <div class="panel">
+  <h2>Créer un quiz</h2>
+  <input id="quizName" placeholder="Nom du nouveau quiz">
+  <button onclick="createQuiz()">Créer le quiz</button>
+  <p class="muted">Tu pourras ensuite ajouter tes propres cartes question/réponse.</p>
+ </div>
+</section>
+<section id="study" class="hidden">
+ <div class="row"><button class="secondary" onclick="goHome()">← Accueil</button><button class="secondary" onclick="resetProgress()">Réinitialiser la progression</button></div>
+ <div class="panel">
+  <h2 id="studyTitle">Tables de multiplication</h2>
+  <div class="grid" id="boxes"></div>
+ </div>
+ <div class="card">
+  <div class="muted" id="progress"></div>
+  <div class="question" id="question"></div>
+  <div class="muted" style="text-align:center">Choisis ton niveau sans regarder la réponse :</div>
+  <div class="ratings">
+   <button onclick="rate(0)">Je ne sais pas</button>
+   <button onclick="rate(1)">Je sais un peu</button>
+   <button onclick="rate(2)">Je sais</button>
+   <button onclick="rate(3)">Je maîtrise</button>
+  </div>
+  <div id="answer" class="answer hidden"></div>
+  <p id="after" class="muted hidden" style="text-align:center">Carte classée !</p>
+  <div class="row"><button class="secondary" onclick="nextCard()">Carte suivante</button><button class="secondary" onclick="showAll()">Toutes les cartes</button></div>
+ </div>
+ <div class="panel"><h2>Réviser une boîte</h2><div class="row">
+ <button class="secondary" onclick="chooseBox(0)">Boîte 1</button><button class="secondary" onclick="chooseBox(1)">Boîte 2</button><button class="secondary" onclick="chooseBox(2)">Boîte 3</button><button class="secondary" onclick="chooseBox(3)">Boîte 4</button></div></div>
+</section>
+<section id="custom" class="hidden">
+ <button class="secondary" onclick="goHome()">← Accueil</button>
+ <div class="panel"><h2 id="customTitle"></h2>
+ <label>Question</label><input id="qInput" placeholder="Écris la question">
+ <label>Réponse</label><input id="aInput" placeholder="Écris la réponse">
+ <button onclick="addCard()">Ajouter la carte</button>
+ <div id="customCards"></div></div>
+</section>
+</main>
+<script>
+const KEY='mesFlashcards_v1';
+let data=JSON.parse(localStorage.getItem(KEY)||'null');
+if(!data){const cards=[];for(let a=1;a<=15;a++)for(let b=1;b<=15;b++)cards.push({q:`${a} × ${b}`,a:String(a*b),box:0});data={custom:[],cards};save();}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));}
+let current=[],index=0,activeBox=-1,activeQuiz='Tables de multiplication',lastRated=false;
+const names=['Je ne sais pas','Je sais un peu','Je sais','Je maîtrise'];
+function el(id){return document.getElementById(id)}
+function goHome(){el('home').classList.remove('hidden');el('study').classList.add('hidden');el('custom').classList.add('hidden');renderCustomList()}
+function renderCustomList(){el('customList').innerHTML='';data.custom.forEach((q,i)=>{const d=document.createElement('div');d.className='box';d.innerHTML=`<strong></strong><div class="row"><button>Ouvrir</button><button class="red">Supprimer</button></div>`;d.querySelector('strong').textContent=q.name;d.querySelectorAll('button')[0].onclick=()=>openCustom(i);d.querySelectorAll('button')[1].onclick=()=>{if(confirm('Supprimer ce quiz ?')){data.custom.splice(i,1);save();renderCustomList()}};el('customList').appendChild(d)})}
+function createQuiz(){let n=el('quizName').value.trim();if(!n)return alert('Donne un nom au quiz.');data.custom.push({name:n,cards:[]});save();el('quizName').value='';renderCustomList();openCustom(data.custom.length-1)}
+let customIndex=-1;
+function openCustom(i){customIndex=i;el('home').classList.add('hidden');el('study').classList.add('hidden');el('custom').classList.remove('hidden');el('customTitle').textContent=data.custom[i].name;renderCards()}
+function renderCards(){let list=el('customCards');list.innerHTML='';data.custom[customIndex].cards.forEach((c,i)=>{let d=document.createElement('div');d.className='box';let t=document.createElement('p');t.textContent=c.q+' → '+c.a;let b=document.createElement('button');b.textContent='Supprimer';b.className='red';b.onclick=()=>{data.custom[customIndex].cards.splice(i,1);save();renderCards()};d.append(t,b);list.append(d)})}
+function addCard(){let q=el('qInput').value.trim(),a=el('aInput').value.trim();if(!q||!a)return alert('Complète la question et la réponse.');data.custom[customIndex].cards.push({q,a,box:0});save();el('qInput').value='';el('aInput').value='';renderCards()}
+function startQuiz(){activeQuiz='Tables de multiplication';current=data.cards;activeBox=-1;beginStudy()}
+function beginStudy(){el('home').classList.add('hidden');el('custom').classList.add('hidden');el('study').classList.remove('hidden');el('studyTitle').textContent=activeQuiz;index=0;renderBoxes();nextCard()}
+function renderBoxes(){let counts=[0,0,0,0];current.forEach(c=>counts[c.box||0]++);el('boxes').innerHTML=counts.map((n,i)=>`<div class="box"><strong>${n}</strong><span class="muted">${names[i]}</span></div>`).join('')}
+function listNow(){return activeBox<0?current:current.filter(c=>(c.box||0)===activeBox)}
+function nextCard(){let arr=listNow();if(!arr.length){el('question').textContent='Aucune carte dans cette boîte.';el('progress').textContent='';el('answer').classList.add('hidden');return}if(index>=arr.length)index=0;let c=arr[index];el('question').textContent=c.q;el('progress').textContent=`Carte ${index+1} sur ${arr.length}`;el('answer').classList.add('hidden');el('after').classList.add('hidden');lastRated=false}
+function rate(n){let arr=listNow();if(!arr.length)return;let c=arr[index];c.box=n;save();el('answer').textContent='Réponse : '+c.a;el('answer').classList.remove('hidden');el('after').classList.remove('hidden');lastRated=true;renderBoxes()}
+function chooseBox(n){activeBox=n;index=0;nextCard()}
+function showAll(){activeBox=-1;index=0;nextCard()}
+function resetProgress(){if(!confirm('Remettre toutes les cartes dans la première boîte ?'))return;current.forEach(c=>c.box=0);save();activeBox=-1;index=0;renderBoxes();nextCard()}
+renderCustomList();
+</script>
+</body></html>
